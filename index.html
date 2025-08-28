@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generator Faktur</title>
+    <!-- Ładowanie Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Ładowanie Font Awesome (ikony) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #333;
+        }
+
+        .container {
+            max-width: 900px;
+        }
+
+        /* Stylizacja dla podglądu faktury */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #invoice-preview, #invoice-preview * {
+                visibility: visible;
+            }
+            #invoice-preview {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                height: 100%;
+                font-family: 'Inter', sans-serif;
+                background-color: #fff;
+                padding: 1cm; /* Mniejsze marginesy dla lepszego dopasowania */
+                box-shadow: none;
+            }
+            .no-print {
+                display: none;
+            }
+            /* Dodanie reguły @page dla skalowania do A4 */
+            @page {
+                size: A4;
+                margin: 0; /* Zerowanie marginesów */
+            }
+            /* Skalowanie zawartości faktury, aby pasowała do A4 */
+            .invoice-card {
+                width: 100%;
+                height: 100%;
+                box-shadow: none;
+                border: none;
+                padding: 0;
+                margin: 0;
+            }
+        }
+
+        /* Animacje przy dodawaniu elementu */
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        /* Stylizacja dla bloku faktury */
+        .invoice-card {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            border: 1px solid #e5e7eb;
+            border-radius: 1rem;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8 flex items-center justify-center min-h-screen">
+    <div id="app" class="container bg-white shadow-xl rounded-2xl p-6 sm:p-10 transition-all duration-300">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-6 sm:mb-8">Generator Faktur</h1>
+        
+        <!-- Sekcja z danymi wystawcy (zgodnie z Twoimi danymi) -->
+        <div class="mb-8 p-6 bg-gray-50 rounded-lg border border-gray-200">
+            <h2 class="text-xl font-semibold mb-3 text-gray-700">Dane wystawcy</h2>
+            <p class="text-sm text-gray-600">
+                <span class="font-medium text-gray-800">Nazwa firmy:</span> O5K4R Solutions<br>
+                <span class="font-medium text-gray-800">Adres firmy:</span> Aleje Jerozolimskie 86/88 00-807 Warszawa<br>
+                <span class="font-medium text-gray-800">NIP:</span> 123-456-789<br>
+                <span class="font-medium text-gray-800">Numer telefonu:</span> +48 122 999 125<br>
+                <span class="font-medium text-gray-800">Adres e-mail:</span> o5k4r_solutions@opoczta.pl
+            </p>
+        </div>
+
+        <!-- Sekcja z danymi klienta -->
+        <div class="mb-8">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-4 flex items-center">
+                <i class="fas fa-building text-gray-500 mr-3"></i>Dane klienta
+            </h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div class="relative">
+                    <input type="text" id="client-name" placeholder="Nazwa firmy/Imię i nazwisko" class="w-full p-3 pl-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200">
+                    <i class="fas fa-user-tie absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                </div>
+                <div class="relative">
+                    <input type="text" id="client-address" placeholder="Adres" class="w-full p-3 pl-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200">
+                    <i class="fas fa-map-marker-alt absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                </div>
+                <div class="relative">
+                    <input type="email" id="client-email" placeholder="Adres e-mail" class="w-full p-3 pl-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200">
+                    <i class="fas fa-envelope absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sekcja z produktami -->
+        <div class="mb-8">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-4 flex items-center">
+                <i class="fas fa-list-ul text-gray-500 mr-3"></i>Produkty/Usługi
+            </h2>
+            <div id="invoice-items" class="space-y-4">
+                <!-- Produkty będą dodawane tutaj dynamicznie -->
+            </div>
+            <button id="add-item" class="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 rounded-xl transition-all duration-300 shadow-md hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                <i class="fas fa-plus mr-2"></i>Dodaj produkt
+            </button>
+        </div>
+
+        <!-- Sekcja podsumowania i zniżek -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <!-- Płatność -->
+            <div class="p-6 bg-gray-50 rounded-lg border border-gray-200">
+                <h3 class="text-lg font-semibold mb-3 text-gray-700">Metoda płatności</h3>
+                <div class="relative">
+                    <select id="payment-method" class="w-full p-3 pl-10 border border-gray-300 rounded-lg appearance-none focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200 bg-white cursor-pointer">
+                        <option value="przelew">Przelew bankowy</option>
+                        <option value="gotowka">Gotówka</option>
+                        <option value="karta">Karta płatnicza</option>
+                    </select>
+                    <i class="fas fa-credit-card absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"></i>
+                </div>
+            </div>
+
+            <!-- Zniżka -->
+            <div class="p-6 bg-gray-50 rounded-lg border border-gray-200">
+                <h3 class="text-lg font-semibold mb-3 text-gray-700">Zniżka</h3>
+                <div class="relative">
+                    <input type="number" id="discount" value="0" min="0" max="100" class="w-full p-3 pl-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200">
+                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500">%</span>
+                    <i class="fas fa-percent absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sekcja podsumowania -->
+        <div class="flex flex-col items-end w-full mb-8 font-medium text-lg">
+            <div class="flex justify-between w-full max-w-sm mb-2">
+                <span class="text-gray-600">Wartość netto:</span>
+                <span id="subtotal" class="font-bold text-gray-800">0.00 zł</span>
+            </div>
+            <div class="flex justify-between w-full max-w-sm mb-2">
+                <span class="text-gray-600">Wartość VAT:</span>
+                <span id="tax-total" class="font-bold text-gray-800">0.00 zł</span>
+            </div>
+            <div class="flex justify-between w-full max-w-sm mb-2">
+                <span class="text-gray-600">Zniżka:</span>
+                <span id="discount-total" class="font-bold text-gray-800">0.00 zł</span>
+            </div>
+            <div class="flex justify-between w-full max-w-sm pt-4 border-t-2 border-dashed border-gray-300">
+                <span class="text-xl text-gray-800">Całkowita wartość:</span>
+                <span id="grand-total" class="text-xl font-extrabold text-blue-600">0.00 zł</span>
+            </div>
+        </div>
+        
+        <!-- Przycisk do podglądu i drukowania -->
+        <div class="flex justify-center w-full">
+            <button id="print-button" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-4 rounded-xl transition-all duration-300 shadow-xl hover:shadow-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                <i class="fas fa-print mr-2"></i>Generuj i Drukuj Fakturę
+            </button>
+        </div>
+
+        <!-- Modal/Komunikat -->
+        <div id="modal-message" class="fixed inset-0 bg-gray-900 bg-opacity-75 hidden items-center justify-center p-4 z-50 transition-opacity duration-300">
+            <div class="bg-white p-8 rounded-xl shadow-2xl max-w-sm text-center transform transition-all duration-300 scale-95">
+                <i class="fas fa-check-circle text-green-500 text-4xl mb-4"></i>
+                <p class="text-lg font-medium text-gray-800 mb-4">Przygotowanie faktury do druku...</p>
+                <p class="text-sm text-gray-600">Jeśli okno dialogowe drukowania nie pojawi się automatycznie, użyj skrótu Ctrl+P (Cmd+P).</p>
+                <button id="close-modal" class="mt-6 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-6 rounded-lg transition-colors duration-200">Zamknij</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Podgląd faktury (ukryty do momentu drukowania) -->
+    <div id="invoice-preview" class="hidden">
+        <div class="invoice-container w-full h-full p-8">
+            <div class="flex justify-between items-start mb-10">
+                <div>
+                    <h1 class="text-4xl font-extrabold text-gray-800">FAKTURA VAT</h1>
+                    <p class="text-sm text-gray-500 mt-2" id="invoice-date"></p>
+                    <p class="text-sm text-gray-500 mt-1">Numer faktury: <span class="font-bold text-gray-700">FV/2025/08/001</span></p>
+                </div>
+                <div class="text-right">
+                    <h2 class="text-2xl font-bold text-gray-700">O5K4R Solutions</h2>
+                    <p class="text-sm text-gray-600">Aleje Jerozolimskie 86/88</p>
+                    <p class="text-sm text-gray-600">00-807 Warszawa</p>
+                    <p class="text-sm text-gray-600">NIP: 123-456-789</p>
+                    <p class="text-sm text-gray-600">Tel: +48 122 999 125</p>
+                    <p class="text-sm text-gray-600">Email: o5k4r_solutions@opoczta.pl</p>
+                </div>
+            </div>
+            
+            <div class="flex justify-between mb-8 p-6 bg-gray-50 rounded-lg border border-gray-200">
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-700 mb-2">Sprzedawca</h3>
+                    <p class="text-sm text-gray-600">O5K4R Solutions</p>
+                    <p class="text-sm text-gray-600">Aleje Jerozolimskie 86/88</p>
+                    <p class="text-sm text-gray-600">00-807 Warszawa</p>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-700 mb-2">Nabywca</h3>
+                    <p class="text-sm text-gray-600" id="preview-client-name"></p>
+                    <p class="text-sm text-gray-600" id="preview-client-address"></p>
+                    <p class="text-sm text-gray-600" id="preview-client-email"></p>
+                </div>
+            </div>
+            
+            <table class="w-full border-collapse mb-8 border border-gray-300 rounded-lg overflow-hidden">
+                <thead>
+                    <tr class="bg-blue-600 text-white">
+                        <th class="py-3 text-left pl-4 text-sm font-semibold">Lp.</th>
+                        <th class="py-3 text-left text-sm font-semibold">Nazwa produktu/usługi</th>
+                        <th class="py-3 text-right text-sm font-semibold">Ilość</th>
+                        <th class="py-3 text-right text-sm font-semibold">Cena netto</th>
+                        <th class="py-3 text-right text-sm font-semibold">VAT (%)</th>
+                        <th class="py-3 text-right text-sm font-semibold">Wartość VAT</th>
+                        <th class="py-3 text-right pr-4 text-sm font-semibold">Wartość brutto</th>
+                    </tr>
+                </thead>
+                <tbody id="preview-items-table" class="bg-white">
+                    <!-- Elementy faktury zostaną tutaj dodane -->
+                </tbody>
+            </table>
+            
+            <div class="flex justify-between items-start mt-10">
+                <div class="w-full md:w-1/2">
+                    <h3 class="text-base font-semibold text-gray-700">Słownie:</h3>
+                    <p class="text-base font-bold text-gray-800 italic" id="preview-amount-in-words"></p>
+                    
+                    <div class="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                        <h4 class="text-sm font-semibold text-gray-700">Dane do przelewu:</h4>
+                        <p class="text-xs text-gray-600">
+                            <strong>Nazwa banku:</strong> Bank Spółdzielczy<br>
+                            <strong>Numer konta:</strong> 12 3456 7890 1234 5678 9012 3456<br>
+                            <strong>Tytuł przelewu:</strong> FV/2025/08/001
+                        </p>
+                    </div>
+                </div>
+                
+                <div class="text-right w-full md:w-1/2 max-w-sm">
+                    <div class="flex justify-between mb-1">
+                        <span class="text-sm text-gray-600">Wartość netto:</span>
+                        <span class="text-sm font-bold text-gray-800" id="preview-subtotal"></span>
+                    </div>
+                    <div class="flex justify-between mb-1">
+                        <span class="text-sm text-gray-600">Wartość VAT:</span>
+                        <span class="text-sm font-bold text-gray-800" id="preview-tax-total"></span>
+                    </div>
+                    <div class="flex justify-between mb-1">
+                        <span class="text-sm text-gray-600">Zniżka:</span>
+                        <span class="text-sm font-bold text-gray-800" id="preview-discount-total"></span>
+                    </div>
+                    <div class="flex justify-between pt-2 border-t-2 border-dashed border-gray-300">
+                        <span class="text-base font-semibold text-gray-800">Do zapłaty:</span>
+                        <span class="text-xl font-extrabold text-blue-600" id="preview-grand-total"></span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="text-center mt-12 text-sm text-gray-500">
+                <p>Metoda płatności: <span id="preview-payment-method" class="font-semibold"></span></p>
+                <p class="mt-2">Dziękujemy za skorzystanie z naszych usług!</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Dane wystawcy (mogą być przechowywane w obiekcie dla łatwiejszego dostępu)
+        const issuerData = {
+            companyName: 'O5K4R Solutions',
+            address: 'Aleje Jerozolimskie 86/88 00-807 Warszawa',
+            nip: '123-456-789',
+            phone: '+48 122 999 125',
+            email: 'o5k4r_solutions@opoczta.pl'
+        };
+
+        // Elementy DOM
+        const app = document.getElementById('app');
+        const invoiceItemsContainer = document.getElementById('invoice-items');
+        const addItemButton = document.getElementById('add-item');
+        const printButton = document.getElementById('print-button');
+        const subtotalEl = document.getElementById('subtotal');
+        const taxTotalEl = document.getElementById('tax-total');
+        const discountInput = document.getElementById('discount');
+        const discountTotalEl = document.getElementById('discount-total');
+        const grandTotalEl = document.getElementById('grand-total');
+        const modalMessage = document.getElementById('modal-message');
+        const closeModalButton = document.getElementById('close-modal');
+        const paymentMethodSelect = document.getElementById('payment-method');
+
+        // Funkcja do dodawania nowego wiersza produktu
+        function addItem() {
+            const newItemHtml = `
+                <div class="invoice-item p-4 bg-white rounded-lg border border-gray-300 shadow-sm flex flex-col md:flex-row gap-4 items-center fade-in">
+                    <div class="w-full md:w-1/3 relative">
+                        <input type="text" placeholder="Nazwa produktu/usługi" class="product-name w-full p-2 pl-8 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <i class="fas fa-box absolute left-2 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                    </div>
+                    <div class="w-full md:w-1/6 relative">
+                        <input type="number" placeholder="Cena netto" class="net-price w-full p-2 pl-8 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <span class="absolute left-2 top-1/2 -translate-y-1/2 text-gray-500">zł</span>
+                    </div>
+                    <div class="w-full md:w-1/6 relative">
+                        <input type="number" placeholder="Ilość" value="1" min="1" class="quantity w-full p-2 pl-8 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <i class="fas fa-hashtag absolute left-2 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                    </div>
+                    <div class="w-full md:w-1/6 relative">
+                        <select class="vat-rate w-full p-2 pl-8 border border-gray-300 rounded-md appearance-none focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
+                            <option value="23">VAT 23%</option>
+                            <option value="8">VAT 8%</option>
+                            <option value="5">VAT 5%</option>
+                            <option value="0">VAT 0%</option>
+                        </select>
+                        <i class="fas fa-balance-scale-right absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"></i>
+                    </div>
+                    <div class="w-full md:w-1/6 text-right relative">
+                        <span class="total-price font-semibold text-lg text-gray-800">0.00 zł</span>
+                        <span class="absolute right-0 top-1/2 -translate-y-1/2 text-gray-500 hidden md:inline-block">brutto</span>
+                    </div>
+                    <button class="remove-item p-2 text-red-500 hover:text-red-700 transition-colors duration-200" title="Usuń produkt">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+            `;
+            invoiceItemsContainer.insertAdjacentHTML('beforeend', newItemHtml);
+            const newItem = invoiceItemsContainer.lastElementChild;
+            addEventListenersToItem(newItem);
+            updateTotals();
+        }
+
+        // Funkcja do dodawania nasłuchiwania na zdarzenia dla nowego wiersza
+        function addEventListenersToItem(item) {
+            const inputs = item.querySelectorAll('input, select');
+            inputs.forEach(input => {
+                input.addEventListener('input', updateTotals);
+            });
+            item.querySelector('.remove-item').addEventListener('click', () => {
+                item.remove();
+                updateTotals();
+            });
+        }
+        
+        // Kwota słownie
+        const plNumberToWords = (num) => {
+            const units = ['', 'jeden', 'dwa', 'trzy', 'cztery', 'pięć', 'sześć', 'siedem', 'osiem', 'dziewięć'];
+            const teens = ['', 'jedenaście', 'dwanaście', 'trzynaście', 'czternaście', 'piętnaście', 'szesnaście', 'siedemnaście', 'osiemnaście', 'dziewiętnaście'];
+            const tens = ['', 'dziesięć', 'dwadzieścia', 'trzydzieści', 'czterdzieści', 'pięćdziesiąt', 'sześćdziesiąt', 'siedemdziesiąt', 'osiemdziesiąt', 'dziewięćdziesiąt'];
+            const hundreds = ['', 'sto', 'dwieście', 'trzysta', 'czterysta', 'pięćset', 'sześćset', 'siedemset', 'osiemset', 'dziewięćset'];
+            
+            function pluralize(count, singular, plural, genitive) {
+                if (count === 1) return singular;
+                const lastDigit = count % 10;
+                const lastTwoDigits = count % 100;
+                if (lastDigit >= 2 && lastDigit <= 4 && (lastTwoDigits < 10 || lastTwoDigits >= 20)) {
+                    return plural;
+                }
+                return genitive;
+            }
+
+            function convertLessThanOneThousand(n) {
+                if (n === 0) return '';
+                let text = '';
+                const h = Math.floor(n / 100);
+                const t = Math.floor((n % 100) / 10);
+                const u = n % 10;
+                
+                if (h > 0) text += hundreds[h] + ' ';
+                if (t === 1 && u > 0) text += teens[u] + ' ';
+                else {
+                    if (t > 0) text += tens[t] + ' ';
+                    if (u > 0 && t !== 1) text += units[u] + ' ';
+                }
+                return text.trim();
+            }
+
+            if (num === 0) return 'zero złotych 00/100';
+            
+            const parts = num.toFixed(2).split('.');
+            let whole = parseInt(parts[0]);
+            const cents = parseInt(parts[1]);
+            
+            const thousands = Math.floor(whole / 1000);
+            whole %= 1000;
+            
+            let result = '';
+            
+            if (thousands > 0) {
+                result += convertLessThanOneThousand(thousands) + ' tysięcy ';
+            }
+            if (whole > 0) {
+                result += convertLessThanOneThousand(whole) + ' ';
+            }
+            
+            const wholePlural = pluralize(whole, 'złoty', 'złote', 'złotych');
+            const centsPlural = pluralize(cents, 'grosz', 'grosze', 'groszy');
+            
+            result += `${wholePlural} i ${cents} ${centsPlural}`;
+            
+            return result.trim();
+        };
+
+        // Funkcja obliczająca sumy
+        function updateTotals() {
+            let subtotal = 0;
+            let taxTotal = 0;
+
+            document.querySelectorAll('.invoice-item').forEach(item => {
+                const netPrice = parseFloat(item.querySelector('.net-price').value) || 0;
+                const quantity = parseFloat(item.querySelector('.quantity').value) || 1;
+                const vatRate = parseFloat(item.querySelector('.vat-rate').value) || 0;
+
+                const itemSubtotal = netPrice * quantity;
+                const itemTax = itemSubtotal * (vatRate / 100);
+                const itemTotal = itemSubtotal + itemTax;
+
+                subtotal += itemSubtotal;
+                taxTotal += itemTax;
+
+                item.querySelector('.total-price').textContent = `${itemTotal.toFixed(2)} zł`;
+            });
+
+            const discountPercentage = parseFloat(discountInput.value) || 0;
+            const discountAmount = subtotal * (discountPercentage / 100);
+            const finalSubtotal = subtotal - discountAmount;
+            const grandTotal = finalSubtotal + taxTotal;
+
+            subtotalEl.textContent = `${subtotal.toFixed(2)} zł`;
+            taxTotalEl.textContent = `${taxTotal.toFixed(2)} zł`;
+            discountTotalEl.textContent = `${discountAmount.toFixed(2)} zł`;
+            grandTotalEl.textContent = `${grandTotal.toFixed(2)} zł`;
+        }
+
+        // Funkcja generująca podgląd i drukująca
+        function generateAndPrint() {
+            const clientName = document.getElementById('client-name').value;
+            const clientAddress = document.getElementById('client-address').value;
+            const clientEmail = document.getElementById('client-email').value;
+
+            // Sprawdzanie, czy dane klienta są uzupełnione
+            if (!clientName || !clientAddress) {
+                modalMessage.querySelector('p').textContent = 'Proszę uzupełnić dane klienta: Nazwa firmy i Adres.';
+                modalMessage.querySelector('i').className = 'fas fa-exclamation-circle text-red-500 text-4xl mb-4';
+                modalMessage.classList.remove('hidden');
+                modalMessage.classList.add('flex');
+                return;
+            }
+
+            // Aktualizacja danych w podglądzie faktury
+            document.getElementById('preview-client-name').textContent = clientName;
+            document.getElementById('preview-client-address').textContent = clientAddress;
+            document.getElementById('preview-client-email').textContent = `Email: ${clientEmail}`;
+            document.getElementById('preview-subtotal').textContent = subtotalEl.textContent;
+            document.getElementById('preview-tax-total').textContent = taxTotalEl.textContent;
+            document.getElementById('preview-discount-total').textContent = discountTotalEl.textContent;
+            document.getElementById('preview-grand-total').textContent = grandTotalEl.textContent;
+            document.getElementById('preview-payment-method').textContent = paymentMethodSelect.options[paymentMethodSelect.selectedIndex].text;
+            
+            const grandTotalValue = parseFloat(grandTotalEl.textContent.replace(' zł', ''));
+            document.getElementById('preview-amount-in-words').textContent = plNumberToWords(grandTotalValue).toUpperCase();
+
+            // Wypełnianie tabeli z produktami w podglądzie
+            const previewItemsTable = document.getElementById('preview-items-table');
+            previewItemsTable.innerHTML = '';
+            let itemCounter = 1;
+            document.querySelectorAll('.invoice-item').forEach(item => {
+                const productName = item.querySelector('.product-name').value || 'Produkt/Usługa';
+                const netPrice = parseFloat(item.querySelector('.net-price').value) || 0;
+                const quantity = parseFloat(item.querySelector('.quantity').value) || 1;
+                const vatRate = parseFloat(item.querySelector('.vat-rate').value) || 0;
+                const vatValue = (netPrice * quantity * (vatRate / 100));
+                const grossPrice = (netPrice * quantity * (1 + vatRate / 100));
+
+                const newRow = `
+                    <tr class="border-b border-gray-200 last:border-b-0">
+                        <td class="py-2 pl-4 text-sm">${itemCounter++}.</td>
+                        <td class="py-2 text-sm">${productName}</td>
+                        <td class="py-2 text-right text-sm">${quantity}</td>
+                        <td class="py-2 text-right text-sm">${netPrice.toFixed(2)} zł</td>
+                        <td class="py-2 text-right text-sm">${vatRate}%</td>
+                        <td class="py-2 text-right text-sm">${vatValue.toFixed(2)} zł</td>
+                        <td class="py-2 pr-4 text-right text-sm">${grossPrice.toFixed(2)} zł</td>
+                    </tr>
+                `;
+                previewItemsTable.insertAdjacentHTML('beforeend', newRow);
+            });
+
+            // Wyświetlenie modala
+            modalMessage.classList.remove('hidden');
+            modalMessage.classList.add('flex');
+            
+            // Ukrycie głównej aplikacji i pokazanie podglądu faktury
+            app.classList.add('hidden');
+            document.getElementById('invoice-preview').classList.remove('hidden');
+
+            // Timeout, żeby przeglądarka miała czas na przeładowanie CSS przed drukowaniem
+            setTimeout(() => {
+                window.print();
+                
+                // Po wydrukowaniu/zamknięciu okna dialogowego, wracamy do generatora
+                window.onafterprint = () => {
+                    modalMessage.classList.add('hidden');
+                    modalMessage.classList.remove('flex');
+                    app.classList.remove('hidden');
+                    document.getElementById('invoice-preview').classList.add('hidden');
+                    // Resetowanie onafterprint, aby nie wywoływał się ponownie
+                    window.onafterprint = null; 
+                };
+            }, 500);
+        }
+        
+        // Nasłuchiwanie na zdarzenia
+        addItemButton.addEventListener('click', addItem);
+        printButton.addEventListener('click', generateAndPrint);
+        discountInput.addEventListener('input', updateTotals);
+        closeModalButton.addEventListener('click', () => {
+             modalMessage.classList.add('hidden');
+             modalMessage.classList.remove('flex');
+        });
+
+        // Dodanie pierwszego elementu po załadowaniu strony
+        window.onload = () => {
+            addItem();
+            const today = new Date();
+            const formattedDate = today.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            document.getElementById('invoice-date').textContent = `Data wystawienia: ${formattedDate}`;
+        };
+
+    </script>
+</body>
+</html>
